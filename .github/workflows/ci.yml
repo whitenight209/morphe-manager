@@ -32,14 +32,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --stacktrace
       - name: Verify scoped storage in APK
         shell: bash
         run: |
           set -euo pipefail
-          apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          apk=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
           test -f "$apk"
           "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
           if grep -Ex 'android.permission.(MANAGE|READ|WRITE)_EXTERNAL_STORAGE' "$RUNNER_TEMP/permissions.txt"; then
             exit 1
           fi
+      - name: Retain build output
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-input
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
