@@ -208,31 +208,9 @@ private fun rememberFolderPicker(
         uri?.let { onFolderPicked(it) }
     }
 
-    val (permissionContract, permissionName) = remember { fs.permissionContract() }
-    val messages: UserMessages = koinInject()
-
-    val openPicker = {
-        if (useCustomPicker || isTV) showPickerState.value = true
-        else folderPickerLauncher.launch(null)
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = permissionContract
-    ) { granted ->
-        if (granted) openPicker()
-    }
-
-    return remember(byPath, isTV, useCustomPicker) {
-        {
-            when {
-                !byPath && !useCustomPicker && !isTV -> folderPickerLauncher.launch(null)
-                fs.hasStoragePermission() -> openPicker()
-                permissionLauncher.tryLaunch(permissionName) -> Unit
-                // A file manager can still hand over a folder written through DocumentFile. One read
-                // by path has no system picker to fall back on, as the patcher needs the access
-                !byPath && folderPickerLauncher.tryLaunch(null) -> Unit
-                else -> messages.showStorageAccessUnavailable(context)
-            }
+    return {
+        if (byPath || useCustomPicker || isTV || !folderPickerLauncher.tryLaunch(null)) {
+            showPickerState.value = true
         }
     }
 }
@@ -484,14 +462,7 @@ private fun rememberAdaptivePicker(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris -> onResult(uris) }
 
-    val (permissionContract, permissionName) = remember { fs.permissionContract() }
     val showPickerState = remember { mutableStateOf(false) }
-
-    // Every path reports back, including the ones that pick nothing. Callers track which
-    // request is pending, and a silent exit would leave that state stuck on the last one
-    val permissionLauncher = rememberLauncherForActivityResult(contract = permissionContract) { granted ->
-        if (granted) showPickerState.value = true else onResult(emptyList())
-    }
 
     DialogHost(visible = showPickerState.value) {
         FilePicker(
@@ -509,22 +480,11 @@ private fun rememberAdaptivePicker(
         )
     }
 
-    val messages: UserMessages = koinInject()
     val systemLauncher = if (multiple) multipleLauncher else singleLauncher
-    val systemPickerType = if (mimeTypes.size == 1) mimeTypes[0] else WILDCARD_MIMETYPE
-
-    return remember(isTV, useCustomPicker, multiple) {
-        {
-            when {
-                !useCustomPicker && !isTV -> systemLauncher.launch(systemPickerType)
-                fs.hasStoragePermission() -> showPickerState.value = true
-                permissionLauncher.tryLaunch(permissionName) -> Unit
-                // Without a screen to allow all-files access on, a file manager can still hand the file over
-                !systemLauncher.tryLaunch(systemPickerType) -> {
-                    messages.showStorageAccessUnavailable(context)
-                    onResult(emptyList())
-                }
-            }
+    val systemPickerType = mimeTypes.singleOrNull() ?: WILDCARD_MIMETYPE
+    return {
+        if (useCustomPicker || isTV || !systemLauncher.tryLaunch(systemPickerType)) {
+            showPickerState.value = true
         }
     }
 }

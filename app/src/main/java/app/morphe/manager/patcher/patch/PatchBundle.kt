@@ -32,6 +32,7 @@ data class PatchBundle(val patchesJar: String) : Parcelable {
             validateDexEntries(bundle.patchesJar)
             val patchFiles = runCatching {
                 val jarFile = File(bundle.patchesJar)
+                app.morphe.manager.patcher.host.PersonalBundleTrust.verify(jarFile)
                 loadPatchesFromDex(
                     setOf(jarFile),
                     if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O) {

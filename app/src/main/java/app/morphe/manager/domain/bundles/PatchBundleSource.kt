@@ -43,7 +43,8 @@ sealed class PatchBundleSource(
     val updatedAt: Long?,
     error: Throwable?,
     protected val directory: File,
-    val enabled: Boolean
+    val enabled: Boolean,
+    private val pinnedSigner: String = app.morphe.manager.patcher.host.PersonalBundleTrust.PUBLIC_KEY
 ) {
     protected val patchesFile = directory.resolve("patches.jar")
     internal val patchesJarFile: File get() = patchesFile
@@ -62,7 +63,10 @@ sealed class PatchBundleSource(
         when {
             error != null -> State.Failed(error)
             !hasInstalled() -> State.Missing
-            else -> State.Available(PatchBundle(patchesFile.absolutePath))
+            else -> {
+                requireTrustedSigner(patchesFile, "Loading installed bundle")
+                State.Available(PatchBundle(patchesFile.absolutePath))
+            }
         }
     }.getOrElse { throwable ->
         State.Failed(throwable)
@@ -167,7 +171,7 @@ sealed class PatchBundleSource(
 
     /**
      * Checks that [file] is a whole bundle signed by [signingKey], or by [publishedKey] while the
-     * source has no key yet. A source with neither takes any bundle, signed nor not.
+     * source declares its key. The personal signing key is always required.
      *
      * @return The key [file] is signed with, to pin with [pinSigningKey] once it is installed.
      * @throws IOException If [file] is not a whole zip archive, which [context] names the source of.
@@ -179,8 +183,10 @@ sealed class PatchBundleSource(
         file.requireCompleteZip(context)
         val signer = PatchBundleSignature.verify(file)
         // Read again rather than from signingKey, which a key trusted since then does not change
-        val expected = readSigningKey() ?: publishedKey
-        if (expected != null && signer != expected) throw PatchBundleSignerChangedException(signer)
+        if (signer != pinnedSigner) throw SecurityException("The bundle does not match the pinned personal signing key")
+        if (publishedKey != null && publishedKey != pinnedSigner) {
+            throw SecurityException("Published signing key differs from the personal signing key")
+        }
         return signer
     }
 
@@ -198,7 +204,8 @@ sealed class PatchBundleSource(
      * A null [signer] lets the source take unsigned bundles again.
      */
     fun trustSigningKey(signer: String?) {
-        if (signer == null) signingKeyFile.delete() else signingKeyFile.writeText(signer)
+        require(signer == pinnedSigner) { "The personal signing key is fixed at build time" }
+        signingKeyFile.writeText(pinnedSigner)
     }
 
     sealed interface State {

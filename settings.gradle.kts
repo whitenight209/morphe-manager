@@ -55,17 +55,9 @@ rootProject.name = "morphe-manager"
 include(":app")
 include(":patcher-core")
 
-// Include morphe-patcher as a composite build if it exists locally
-mapOf(
-    "morphe-patcher" to "app.morphe:morphe-patcher",
-//    "ARSCLib" to "com.github.MorpheApp:ARSCLib"
-).forEach { (libraryPath, libraryName) ->
-    val libDir = file("../$libraryPath")
-    if (libDir.exists()) {
-        includeBuild(libDir) {
-            dependencySubstitution {
-                substitute(module(libraryName)).using(project(":"))
-            }
-        }
+// The submodule pins the reviewed engine to an exact commit.
+includeBuild("vendor/morphe-patcher") {
+    dependencySubstitution {
+        substitute(module("app.morphe:morphe-patcher")).using(project(":"))
     }
 }

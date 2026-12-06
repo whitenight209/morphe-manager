@@ -117,23 +117,9 @@ internal fun resolveAllowedExtensions(mimeTypes: Array<String>): Set<String>? {
     return extensions.ifEmpty { null }
 }
 
-private fun storageRoots(context: Context, hasRoot: Boolean): List<Pair<String, File>> {
-    val roots = mutableListOf<Pair<String, File>>()
-    val volumes = context.externalStorageVolumes()
-    val sdCardCount = volumes.count { !it.first }
-    var sdCardIndex = 1
-    volumes.forEach { (isPrimary, root) ->
-        if (!root.exists()) return@forEach
-        val label = when {
-            isPrimary -> context.getString(R.string.file_picker_internal_storage)
-            sdCardCount > 1 -> "${context.getString(R.string.file_picker_sd_card)} ${sdCardIndex++}"
-            else -> context.getString(R.string.file_picker_sd_card)
-        }
-        roots += label to root
-    }
-    if (hasRoot) roots += context.getString(R.string.file_picker_root) to File("/")
-    return roots
-}
+private fun storageRoots(context: Context): List<Pair<String, File>> =
+    listOf(context.getString(R.string.file_picker_internal_storage) to
+        (context.getExternalFilesDir(null) ?: context.filesDir))
 
 private fun storageRootIcon(root: File): ImageVector {
     val primary = Environment.getExternalStorageDirectory()
@@ -242,8 +228,7 @@ fun DialogHostScope.FilePicker(
     val allowedExtensions = remember(mimeTypes) { resolveAllowedExtensions(mimeTypes) }
     val mppIcon = rememberMorpheLogoBitmap()
     val modDateFormat = remember { modDateFormat(context) }
-    val hasRoot = remember { Shell.isAppGrantedRoot() == true }
-    val roots = remember(hasRoot) { storageRoots(context, hasRoot) }
+    val roots = remember(context) { storageRoots(context) }
 
     val downloadsDir = remember {
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -282,7 +267,7 @@ fun DialogHostScope.FilePicker(
         val savedPath = prefs.lastFilePickerPath.get()
         if (savedPath.isNotEmpty()) {
             val savedDir = File(savedPath)
-            if (savedDir.isDirectory) currentDir = savedDir
+            if (savedDir.isDirectory && roots.any { (_, root) -> savedDir.canonicalFile.toPath().startsWith(root.canonicalFile.toPath()) }) currentDir = savedDir
         }
     }
 

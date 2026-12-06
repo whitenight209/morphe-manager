@@ -16,8 +16,8 @@
         <exclude domain="root" path="app_signing" />
     </cloud-backup>
 
-    <!-- The signing key does travel here: a phone being replaced keeps updating its patched apps -->
     <device-transfer>
+        <exclude domain="root" path="app_signing" />
         <exclude domain="root" path="app_original-apks" />
         <exclude domain="root" path="app_patched-apps" />
         <exclude domain="root" path="app_patch_bundles" />

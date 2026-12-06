@@ -47,8 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import app.morphe.manager.util.AppDataResolver
 import app.morphe.manager.util.AppDataSource
-import app.morphe.manager.util.PlayStoreIconData
-import app.morphe.manager.util.PlayStoreIcons
 import app.morphe.manager.util.endEdgeX
 import app.morphe.manager.util.isRtl
 import app.morphe.manager.util.startEdgeX
@@ -76,7 +74,6 @@ import coil.size.Size as CoilSize
  * A handed in [packageInfo] and one resolved from [packageName] share one code path, so the icon
  * stays on screen when a card gets its info later. [icon] stands in where no source has one.
  *
- * @param storePackageName The name the Play Store knows the app by, where it is not [packageName],
  *   as for a patched app renamed on the way or a clone. Null shows no Play Store icon.
  */
 @Composable
@@ -84,7 +81,6 @@ fun AppIcon(
     modifier: Modifier = Modifier,
     packageInfo: PackageInfo? = null,
     packageName: String? = null,
-    storePackageName: String? = packageName,
     contentDescription: String?,
     icon: Drawable? = null,
     preferredSource: AppDataSource = AppDataSource.INSTALLED,
@@ -121,13 +117,6 @@ fun AppIcon(
             drawable = shownDrawable,
             contentDescription = contentDescription,
             modifier = modifier
-        )
-        // Nothing on the device has an icon for it
-        !resolving && storePackageName != null -> PlayStoreIcon(
-            packageName = storePackageName,
-            contentDescription = contentDescription,
-            modifier = modifier,
-            fallback = placeholder
         )
         else -> Box(modifier = modifier, contentAlignment = Alignment.Center) { placeholder(resolving) }
     }
@@ -228,53 +217,6 @@ private fun DrawableAppIcon(
         contentDescription = contentDescription,
         modifier = modifier
     )
-}
-
-/**
- * Icon of [packageName] from the Play Store, for an app with no icon on the device. Drawn by
- * [InstalledIconLook] like the icon of an installed app, so an app looks the same whether it is
- * installed or not. [fallback] shows while it loads (loading true) and where the Play Store has
- * no icon or cannot be reached (loading false).
- */
-@Composable
-private fun PlayStoreIcon(
-    packageName: String,
-    contentDescription: String?,
-    modifier: Modifier = Modifier,
-    fallback: @Composable (loading: Boolean) -> Unit
-) {
-    // Known without a request, so a row scrolled back in does not flash the loading state
-    if (PlayStoreIcons.isUnavailable(packageName)) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) { fallback(false) }
-        return
-    }
-
-    val context = LocalContext.current
-    val request = remember(packageName) {
-        coil.request.ImageRequest.Builder(context)
-            // Kept on disk by PlayStoreIcons, and drawn icons in Coil's memory cache for the run
-            .data(PlayStoreIconData(packageName))
-            // Small enough to keep whole, and loads before the painter is first drawn
-            .size(CoilSize.ORIGINAL)
-            .transformations(InstalledIconLook(context.applicationContext))
-            .build()
-    }
-    val painter = rememberAsyncImagePainter(request)
-    val state = painter.state
-    val fadeIn = rememberIconFadeIn(painter, packageName)
-
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        if (state !is AsyncImagePainter.State.Success || fadeIn.isFading) {
-            fallback(state !is AsyncImagePainter.State.Error)
-        }
-        Image(
-            painter = painter,
-            contentDescription = contentDescription.takeIf { state is AsyncImagePainter.State.Success },
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = fadeIn.alpha }
-        )
-    }
 }
 
 /**

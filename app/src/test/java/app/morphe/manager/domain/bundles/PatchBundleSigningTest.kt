@@ -27,7 +27,7 @@ class PatchBundleSigningTest {
     }
 
     // A new instance each time, the way the repository reloads its sources
-    private fun source() = LocalPatchBundle("bundle", 1, null, null, null, null, directory.resolve("source"), true)
+    private fun source() = LocalPatchBundle("bundle", 1, null, null, null, null, directory.resolve("source"), true, PUBLIC_KEY)
 
     private fun bundle(content: Int, privateKey: String? = null) = directory.resolve("bundle-$content.mpp").apply {
         ZipOutputStream(outputStream()).use { zip ->
@@ -55,16 +55,14 @@ class PatchBundleSigningTest {
     }
 
     @Test
-    fun `unsigned bundles are taken while no key is trusted`() {
-        install(bundle(1))
-        install(bundle(2))
+    fun `unsigned first bundle is refused`() {
+        assertFailsWith<SecurityException> { install(bundle(1)) }
 
         assertNull(source().signingKey)
     }
 
     @Test
     fun `first signed bundle pins its key`() {
-        install(bundle(1))
         install(bundle(2, KEY))
 
         assertEquals(PUBLIC_KEY, source().signingKey)
@@ -76,9 +74,8 @@ class PatchBundleSigningTest {
         install(bundle(1, KEY))
         val installed = source().patchesJarFile.readBytes()
 
-        val refused = assertFailsWith<PatchBundleSignerChangedException> { install(bundle(2, OTHER_KEY)) }
+        assertFailsWith<SecurityException> { install(bundle(2, OTHER_KEY)) }
 
-        assertEquals(OTHER_PUBLIC_KEY, refused.signer)
         assertContentEquals(installed, source().patchesJarFile.readBytes())
     }
 
@@ -86,9 +83,7 @@ class PatchBundleSigningTest {
     fun `unsigned bundle is refused once a key is trusted`() {
         install(bundle(1, KEY))
 
-        val refused = assertFailsWith<PatchBundleSignerChangedException> { install(bundle(2)) }
-
-        assertNull(refused.signer)
+        assertFailsWith<SecurityException> { install(bundle(2)) }
     }
 
     @Test
@@ -101,13 +96,11 @@ class PatchBundleSigningTest {
     }
 
     @Test
-    fun `trusted new key is taken`() {
+    fun `a user override cannot change the personal key`() {
         install(bundle(1, KEY))
-        source().trustSigningKey(OTHER_PUBLIC_KEY)
-
-        install(bundle(2, OTHER_KEY))
-
-        assertEquals(OTHER_PUBLIC_KEY, source().signingKey)
+        assertFailsWith<IllegalArgumentException> { source().trustSigningKey(OTHER_PUBLIC_KEY) }
+        assertFailsWith<SecurityException> { install(bundle(2, OTHER_KEY)) }
+        assertEquals(PUBLIC_KEY, source().signingKey)
     }
 
     @Test

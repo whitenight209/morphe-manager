@@ -765,7 +765,6 @@ private fun ApkAppIcon(data: ApkItemData, modifier: Modifier = Modifier) {
     AppIcon(
         packageInfo = data.packageInfo,
         packageName = data.packageName,
-        storePackageName = data.originalPackageName,
         contentDescription = null,
         placeholderGradientColors = listOf(accentColor),
         modifier = modifier

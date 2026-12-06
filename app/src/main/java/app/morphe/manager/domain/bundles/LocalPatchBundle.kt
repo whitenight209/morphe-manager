@@ -23,8 +23,9 @@ class LocalPatchBundle(
     updatedAt: Long?,
     error: Throwable?,
     directory: File,
-    enabled: Boolean
-) : PatchBundleSource(name, uid, displayName, createdAt, updatedAt, error, directory, enabled) {
+    enabled: Boolean,
+    private val personalKey: String = app.morphe.manager.patcher.host.PersonalBundleTrust.PUBLIC_KEY
+) : PatchBundleSource(name, uid, displayName, createdAt, updatedAt, error, directory, enabled, personalKey) {
     override val patchSourceEntry: String get() = localPatchSourceEntry(name)
 
     suspend fun replace(
@@ -85,6 +86,7 @@ class LocalPatchBundle(
         updatedAt,
         error,
         directory,
-        enabled
+        enabled,
+        personalKey
     )
 }

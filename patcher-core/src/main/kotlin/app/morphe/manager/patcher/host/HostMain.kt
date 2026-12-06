@@ -53,7 +53,10 @@ fun main(args: Array<String>) {
         for (collector in collectors) total += collector.collectionTime
         total
     }
-    serveRun(commandsFile, eventsFile, gcClock) { loadPatchesFromJar(setOf(it)) }
+    serveRun(commandsFile, eventsFile, gcClock) { file ->
+        PersonalBundleTrust.verify(file)
+        loadPatchesFromJar(setOf(file))
+    }
 }
 
 /**
