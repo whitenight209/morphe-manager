@@ -33,3 +33,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+      - name: Verify scoped storage in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -f "$apk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          if grep -Ex 'android.permission.(MANAGE|READ|WRITE)_EXTERNAL_STORAGE' "$RUNNER_TEMP/permissions.txt"; then
+            exit 1
+          fi

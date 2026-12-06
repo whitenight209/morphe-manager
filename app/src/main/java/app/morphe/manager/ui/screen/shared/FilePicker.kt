@@ -230,12 +230,7 @@ fun DialogHostScope.FilePicker(
     val modDateFormat = remember { modDateFormat(context) }
     val roots = remember(context) { storageRoots(context) }
 
-    val downloadsDir = remember {
-        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            .takeIf { it.isDirectory }
-    }
-
-    var currentDir by remember { mutableStateOf(downloadsDir) }
+    var currentDir by remember { mutableStateOf<File?>(roots.firstOrNull()?.second) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var sortMode by remember {
         mutableStateOf(enumByNameOrNull<SortMode>(prefs.filePickerSortMode.getBlocking()) ?: SortMode.DATE_DESC)
@@ -262,12 +257,15 @@ fun DialogHostScope.FilePicker(
     // A new folder starts unfiltered
     LaunchedEffect(currentDir) { search.collapse() }
 
-    // Restore the last visited directory on open; Downloads stays as fallback until then
+    // Restore only directories within this build’s app-specific storage.
     LaunchedEffect(Unit) {
         val savedPath = prefs.lastFilePickerPath.get()
         if (savedPath.isNotEmpty()) {
             val savedDir = File(savedPath)
-            if (savedDir.isDirectory && roots.any { (_, root) -> savedDir.canonicalFile.toPath().startsWith(root.canonicalFile.toPath()) }) currentDir = savedDir
+            val insideRoot = roots.any { (_, root) ->
+                savedDir.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())
+            }
+            if (insideRoot && savedDir.isDirectory) currentDir = savedDir
         }
     }
 
